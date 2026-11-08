@@ -1,7 +1,7 @@
 {
   "name": "json-format-desktop",
   "private": true,
-  "version": "0.1.2",
+  "version": "0.1.4",
   "type": "module",
   "scripts": {
     "dev": "vite --host 127.0.0.1",
@@ -10,7 +10,8 @@
     "test": "vitest run",
     "tauri": "tauri",
     "desktop:dev": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/desktop.ps1 dev",
-    "desktop:build": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/desktop.ps1 build"
+    "desktop:build": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/desktop.ps1 build",
+    "desktop:bundle": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/desktop.ps1 bundle"
   },
   "dependencies": {
     "@codemirror/commands": "^6.8.0",

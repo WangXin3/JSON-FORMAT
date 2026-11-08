@@ -1,0 +1,9 @@
+/* Load before JavaScript without adding inline-style hashes to Tauri's CSP.
+   CodeMirror inserts its own styles at runtime and relies on style-src unsafe-inline. */
+html, body { margin: 0; background: #f5f6f8; }
+#startup-loading { position: fixed; inset: 0; z-index: 100; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; background: #f5f6f8; color: #71808e; font: 13px "Segoe UI", "Microsoft YaHei", sans-serif; }
+.startup-logo { display: grid; place-items: center; width: 52px; height: 52px; border-radius: 14px; background: #168568; color: white; font: 26px Consolas, monospace; }
+.startup-status { display: flex; align-items: center; gap: 9px; }
+.startup-spinner { width: 15px; height: 15px; border: 2px solid #dce6e0; border-top-color: #168568; border-radius: 50%; animation: startup-spin .8s linear infinite; }
+@keyframes startup-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .startup-spinner { animation: none; } }

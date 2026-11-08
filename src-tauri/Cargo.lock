@@ -1950,7 +1950,7 @@ dependencies = [
 
 [[package]]
 name = "json-format-desktop"
-version = "0.1.2"
+version = "0.1.4"
 dependencies = [
  "serde_json",
  "tauri",

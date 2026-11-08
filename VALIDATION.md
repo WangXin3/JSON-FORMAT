@@ -29,3 +29,26 @@
 - 新增测试覆盖嵌套数组、混合类型、空数组、单元素数组，以及字符串内逗号、括号和转义引号。
 - 浏览器已检查：单独折叠 `features` 显示 3 项；一键全部收起后展开父对象，`features` 仍显示 3 项，展开 `user` 后 `roles` 显示 2 项。
 - Windows 0.1.2 应用已实际打开并检查：右侧 `features` 折叠显示 `… 3 项`，`user.roles` 显示 `… 2 项`；应用和 NSIS 安装包构建成功。
+
+## 0.1.3 多页签（2026-11-08）
+
+- `npm test`：57 项通过，新增 5 项页签生命周期测试，覆盖切换时保留工作区标识、关闭后台页签、相邻页签选择、最后一个页签关闭后新建空白页签和失效操作。
+- `npm run build`：TypeScript 与 Vite 生产构建通过。
+- Windows 0.1.3 实测：在 JSON 1 收起结果，新建空白 JSON 2 并输入不同内容，自动生成独立结果；切回 JSON 1 后原文与收起状态保持不变。
+- Windows 快捷键实测：Ctrl+Tab / Ctrl+Shift+Tab 正常切换；JSON 2 在切换后仍能独立撤销和 Ctrl+Y 重做，JSON 1 的内容和折叠不受影响；Ctrl+W 显示关闭确认，取消后内容仍保留。
+- 每个工作区保留独立的 CodeMirror 实例与处理器；只有活动页签响应格式化快捷键，关闭页签时释放对应处理器和编辑器。
+- 页签属于本次运行状态，重启保留仍通过历史记录完成。
+- Windows 0.1.3 可运行程序已生成，`release/JSON FORMAT 0.1.3.exe`、`release/JSON FORMAT.exe` 与构建目录应用的 SHA-256 一致。
+- 安装包故障已修复：10 月 17 日与当前 Tauri CLI 均为 2.12.3。旧 NSIS 缓存位于 Codex 包的 LocalCache/Local/tauri，本次沙箱使用不同缓存路径，未复用缓存而触发受限网络下载。已启用 useLocalToolsDir，将缓存放入 src-tauri/target/.tauri/；NSIS.exe 与 Tauri 插件 SHA-1 均符合当前 CLI 官方值。
+- `npm run desktop:bundle`：在沙箱外复用缓存打包成功，生成 0.1.3 x64 NSIS 安装包（3,230,223 字节）。新增此命令用于复用已编译的程序，避免只重打安装包时再次编译前端和 Rust。沙箱内运行 NSIS 曾报 DLL 重定位错误 623，沙箱外运行成功。
+
+
+## 0.1.4 启动与预览布局（2026-11-08）
+
+- 57 项现有测试通过，TypeScript 和 Vite 生产构建通过。
+- 启动提示由 HTML 与独立的 startup.css 在主脚本执行前提供，设置读取完成后移除；不增加人为等待。加载样式不使用内联 style 标签，避免 Tauri 自动添加样式哈希后阻止 CodeMirror 动态样式。
+- 最终 release 版本在 Windows 实测：首次打开为 0 字符 / 0 B 空白工作区，手动载入示例后自动生成 23 行结果；行号、缩进、语法高亮正常。
+- 顶栏压缩至 44 px，移除工作区重复标题、底部快捷键说明、宣传条与全局页脚；编辑器使用剩余高度。行号开关移至输入工具栏。
+- 全屏预览铺满应用内容区，保留同一 CodeMirror 实例；实测全屏中全部收起可用，按 Esc 返回分栏后仍为折叠内容。全屏时背景控件不参与焦点导航，页签快捷键不切换后台工作区。
+- Rust release 编译通过；沙箱中的 NSIS 仍遇到系统 DLL 重定位错误 623，复用现有工具在沙箱外执行 npm run desktop:bundle 成功，最终 0.1.4 应用及 x64 安装包已更新到 release。
+- release/JSON FORMAT 0.1.4.exe、release/JSON FORMAT.exe 与构建目录应用的 SHA-256 一致：7AA06B7E103061DCD7DE607109BFA06F79D9CE138D4AEC30908430BDB9B7C5B9。

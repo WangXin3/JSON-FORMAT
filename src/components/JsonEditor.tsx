@@ -40,6 +40,7 @@ export type EditorHandle = {
   expand: () => void;
   collapse: () => void;
   focus: () => void;
+  refresh: () => void;
   undo: () => boolean;
   goTo: (offset: number) => void;
 };
@@ -66,6 +67,7 @@ export const JsonEditor = forwardRef<EditorHandle, Props>(function JsonEditor(pr
       view.current.dispatch({ effects: ranges.map((range) => foldEffect.of(range)) });
     },
     focus() { view.current?.focus(); },
+    refresh() { view.current?.requestMeasure(); },
     undo() { return view.current ? undo(view.current) : false; },
     goTo(offset) {
       if (!view.current) return;

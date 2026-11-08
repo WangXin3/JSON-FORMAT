@@ -6,9 +6,14 @@
     <meta name="theme-color" content="#f5f6f8" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <title>JSON FORMAT</title>
+    <link rel="stylesheet" href="/startup.css" />
   </head>
   <body>
     <div id="root"></div>
+    <div id="startup-loading" role="status" aria-live="polite">
+      <div class="startup-logo" aria-hidden="true">{ }</div>
+      <div class="startup-status"><span class="startup-spinner" aria-hidden="true"></span>正在加载 JSON FORMAT…</div>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

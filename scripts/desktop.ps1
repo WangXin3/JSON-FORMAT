@@ -1,4 +1,4 @@
-param([ValidateSet('dev', 'build')][string]$Mode = 'dev')
+param([ValidateSet('dev', 'build', 'bundle')][string]$Mode = 'dev')
 $ErrorActionPreference = 'Stop'
 $projectRoot = Split-Path -Parent $PSScriptRoot
 Set-Location -LiteralPath $projectRoot
@@ -42,9 +42,14 @@ if (Test-Path -LiteralPath $vswhere) {
         }
     }
 }
-& (Join-Path $projectRoot 'node_modules/.bin/tauri.cmd') $Mode
+if ($Mode -eq 'bundle') {
+    # The existing release binary was already patched by `tauri build`.
+    & (Join-Path $projectRoot 'node_modules/.bin/tauri.cmd') bundle --no-binary-patching
+} else {
+    & (Join-Path $projectRoot 'node_modules/.bin/tauri.cmd') $Mode
+}
 $buildExit = $LASTEXITCODE
-if ($Mode -eq 'build' -and $buildExit -eq 0) {
+if ($Mode -in @('build', 'bundle') -and $buildExit -eq 0) {
     $releaseDir = Join-Path $projectRoot 'release'
     New-Item -ItemType Directory -Force -Path $releaseDir | Out-Null
     $binary = Join-Path $projectRoot 'src-tauri/target/release/json-format-desktop.exe'
@@ -56,7 +61,7 @@ if ($Mode -eq 'build' -and $buildExit -eq 0) {
     } catch {
         Write-Warning ('The running application was kept open. Use: ' + $versionedBinary)
     }
-    $installer = Get-ChildItem -LiteralPath (Join-Path $projectRoot 'src-tauri/target/release/bundle/nsis') -Filter '*setup.exe' | Sort-Object LastWriteTime -Descending | Select-Object -First 1
+    $installer = Get-ChildItem -LiteralPath (Join-Path $projectRoot 'src-tauri/target/release/bundle/nsis') -Filter ('JSON FORMAT_' + $version + '_x64-setup.exe') | Select-Object -First 1
     if ($installer) { Copy-Item -LiteralPath $installer.FullName -Destination $releaseDir }
     Write-Host ('Ready: ' + $releaseDir)
 }
