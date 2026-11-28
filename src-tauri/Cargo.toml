@@ -1,6 +1,6 @@
 [package]
 name = "json-format-desktop"
-version = "0.1.4"
+version = "0.1.5"
 description = "A local JSON formatting workspace"
 authors = ["JSON FORMAT"]
 edition = "2021"

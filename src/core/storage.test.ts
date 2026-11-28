@@ -40,8 +40,8 @@ describe('history persistence and preferences', () => {
 
   it('persists all settings across repository reads', async () => {
     expect(await loadSettings()).toEqual(DEFAULT_SETTINGS);
-    await saveSettings({ lineNumbers: false, indent: 4, historyEnabled: false });
-    expect(await loadSettings()).toEqual({ lineNumbers: false, indent: 4, historyEnabled: false });
+    await saveSettings({ lineNumbers: false, indent: 4, historyEnabled: false, theme: 'dark' });
+    expect(await loadSettings()).toEqual({ lineNumbers: false, indent: 4, historyEnabled: false, theme: 'dark' });
   });
 
   it('sorts tied timestamps deterministically', () => {

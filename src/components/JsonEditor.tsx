@@ -12,27 +12,27 @@ import { minimalTextChange } from '../core/editorSync';
 const externalEdit = Annotation.define<boolean>();
 
 const syntax = HighlightStyle.define([
-  { tag: tags.propertyName, color: '#53618b' },
-  { tag: tags.string, color: '#19856d' },
-  { tag: tags.number, color: '#c07c38' },
-  { tag: [tags.bool, tags.null], color: '#a064a7' },
-  { tag: tags.punctuation, color: '#7d8797' },
+  { tag: tags.propertyName, color: 'var(--syn-key)' },
+  { tag: tags.string, color: 'var(--syn-str)' },
+  { tag: tags.number, color: 'var(--syn-num)' },
+  { tag: [tags.bool, tags.null], color: 'var(--syn-bool)' },
+  { tag: tags.punctuation, color: 'var(--syn-punc)' },
 ]);
 
 const theme = EditorView.theme({
-  '&': { height: '100%', fontSize: '13px', backgroundColor: '#ffffff', color: '#344054' },
-  '.cm-scroller': { overflow: 'auto', fontFamily: '"Cascadia Code", "JetBrains Mono", Consolas, monospace', lineHeight: '1.9' },
-  '.cm-content': { padding: '20px 0', caretColor: '#168568', userSelect: 'text', '-webkit-user-select': 'text' },
-  '.cm-line': { padding: '0 18px 0 8px' },
-  '.cm-gutters': { backgroundColor: '#fff', color: '#bec5ce', border: 'none', paddingLeft: '12px', paddingRight: '5px' },
-  '.cm-lineNumbers .cm-gutterElement': { minWidth: '25px' },
-  '.cm-activeLine, .cm-activeLineGutter': { backgroundColor: '#f7f9fa' },
+  '&': { height: '100%', fontSize: '13px', backgroundColor: 'var(--surface)', color: 'var(--editor-fg)' },
+  '.cm-scroller': { overflow: 'auto', fontFamily: '"Cascadia Code", "JetBrains Mono", Consolas, monospace', lineHeight: '1.68' },
+  '.cm-content': { padding: '12px 0', caretColor: 'var(--accent)', userSelect: 'text', '-webkit-user-select': 'text' },
+  '.cm-line': { padding: '0 14px 0 8px' },
+  '.cm-gutters': { backgroundColor: 'var(--surface)', color: 'var(--editor-gutter)', border: 'none', paddingLeft: '8px', paddingRight: '4px' },
+  '.cm-lineNumbers .cm-gutterElement': { minWidth: '24px', fontSize: '11.5px' },
+  '.cm-activeLine, .cm-activeLineGutter': { backgroundColor: 'var(--editor-active-line)' },
   '.cm-foldGutter .cm-gutterElement': { cursor: 'pointer', padding: '0 3px' },
-  '.cm-foldPlaceholder': { backgroundColor: '#edf5f1', color: '#418672', border: '1px solid #dbeae4', padding: '0 5px', borderRadius: '4px' },
+  '.cm-foldPlaceholder': { backgroundColor: 'var(--accent-soft)', color: 'var(--accent-text)', border: '1px solid var(--accent-border)', padding: '0 6px', borderRadius: '4px' },
   '&.cm-focused': { outline: 'none' },
-  '&.cm-focused .cm-selectionBackground, .cm-selectionBackground, .cm-content ::selection': { backgroundColor: '#b7dfd1 !important' },
-  '.cm-placeholder': { color: '#abb3be' },
-  '.cm-panels': { backgroundColor: '#f6f8fa', borderColor: '#e6e9ef' },
+  '&.cm-focused .cm-selectionBackground, .cm-selectionBackground, .cm-content ::selection': { backgroundColor: 'var(--editor-selection) !important' },
+  '.cm-placeholder': { color: 'var(--text-3)' },
+  '.cm-panels': { backgroundColor: 'var(--surface-2)', borderColor: 'var(--border)', color: 'var(--text-1)' },
   '.cm-search': { fontFamily: 'inherit', padding: '8px' },
 });
 

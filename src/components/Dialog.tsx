@@ -14,8 +14,8 @@ export function Dialog({ title, onClose, children, drawer = false }: {
     onCancel={(event) => { event.preventDefault(); onClose(); }}
     onClick={(event) => { if (event.target === event.currentTarget) onClose(); }}>
     <div className="dialog-inner">
-      <div className="dialog-heading"><div><span className="eyebrow">JSON FORMAT</span><h2>{title}</h2></div>
-        <button className="icon-button" aria-label="关闭弹窗" onClick={onClose}><X size={20} /></button>
+      <div className="dialog-heading"><h2>{title}</h2>
+        <button className="icon-button" aria-label="关闭弹窗" onClick={onClose}><X size={18} /></button>
       </div>
       {children}
     </div>

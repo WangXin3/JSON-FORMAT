@@ -2,8 +2,8 @@ import { isTauri } from '@tauri-apps/api/core';
 import type Database from '@tauri-apps/plugin-sql';
 import { byteSize } from './json';
 
-export type Settings = { lineNumbers: boolean; indent: 2 | 4; historyEnabled: boolean };
-export const DEFAULT_SETTINGS: Settings = { lineNumbers: true, indent: 2, historyEnabled: true };
+export type Settings = { lineNumbers: boolean; indent: 2 | 4; historyEnabled: boolean; theme: 'light' | 'dark' };
+export const DEFAULT_SETTINGS: Settings = { lineNumbers: true, indent: 2, historyEnabled: true, theme: 'light' };
 export type HistoryItem = { id: string; preview: string; createdAt: number; bytes: number; action: 'format' | 'unescape' };
 export type HistoryRecord = HistoryItem & { source: string };
 export const HISTORY_LIMIT = 100;
@@ -23,6 +23,7 @@ function readSettings(value: unknown): Settings {
     lineNumbers: typeof v.lineNumbers === 'boolean' ? v.lineNumbers : true,
     indent: v.indent === 4 ? 4 : 2,
     historyEnabled: typeof v.historyEnabled === 'boolean' ? v.historyEnabled : true,
+    theme: v.theme === 'dark' ? 'dark' : 'light',
   };
 }
 

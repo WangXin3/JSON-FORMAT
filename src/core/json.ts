@@ -25,7 +25,7 @@ export class JsonError extends Error {
 
 const messages: Record<string, string> = {
   InvalidSymbol: '存在无效字符', InvalidNumberFormat: '数字格式不正确',
-  PropertyNameExpected: '需要用双引号包裹属性名', ValueExpected: '此处缺少 JSON 值',
+  PropertyNameExpected: '属性名需要用引号包裹', ValueExpected: '此处缺少 JSON 值',
   ColonExpected: '属性名后缺少冒号 :', CommaExpected: '元素之间缺少逗号 ,',
   CloseBraceExpected: '缺少右花括号 }', CloseBracketExpected: '缺少右方括号 ]',
   EndOfFileExpected: 'JSON 结束后存在多余内容', InvalidCommentToken: '标准 JSON 不支持注释',
@@ -36,9 +36,62 @@ const messages: Record<string, string> = {
 
 export function byteSize(text: string): number { return new TextEncoder().encode(text).length; }
 
-export function validate(text: string): void {
+function validateInput(text: string): number {
   if (!text.trim()) throw new JsonError('请输入 JSON 内容', text);
-  if (byteSize(text) > MAX_INPUT_BYTES) throw new JsonError('内容超过 10 MB，请缩小后再处理', text);
+  const bytes = byteSize(text);
+  if (bytes > MAX_INPUT_BYTES) throw new JsonError('内容超过 10 MB，请缩小后再处理', text);
+  return bytes;
+}
+
+type OffsetShift = { offset: number; delta: number };
+
+function normalizeSingleQuotes(source: string): { text: string; shifts: OffsetShift[] } {
+  const shifts: OffsetShift[] = [];
+  if (!source.includes("'")) return { text: source, shifts };
+
+  // Skip comments here so the validator can report them at their original positions.
+  const tokens = /["']|\/\/[^\r\n]*|\/\*[\s\S]*?(?:\*\/|$)/g;
+  const parts: string[] = [];
+  let start = 0;
+  let delta = 0;
+  for (let token = tokens.exec(source); token; token = tokens.exec(source)) {
+    const quote = token[0];
+    if (quote !== '"' && quote !== "'") continue;
+
+    const bodyStart = tokens.lastIndex;
+    let end = bodyStart;
+    for (; end < source.length; end++) {
+      const character = source[end];
+      if (character === quote || character === '\r' || character === '\n') break;
+      if (character === '\\' && end + 1 < source.length) end++;
+    }
+    const closed = source[end] === quote;
+    const tokenEnd = closed ? end + 1 : end;
+    tokens.lastIndex = tokenEnd;
+    if (quote === '"') continue;
+
+    const body = source.slice(bodyStart, end).replace(/\\[\s\S]|"/g, (character) => {
+      if (character === "\\'") return "'";
+      if (character === '"') return '\\"';
+      return character;
+    });
+    const replacement = '"' + body + (closed ? '"' : '');
+    parts.push(source.slice(start, token.index), replacement);
+    start = tokenEnd;
+
+    const shift = replacement.length - (tokenEnd - token.index);
+    if (shift) {
+      // The validator reports errors at token starts, so store shifts at token ends.
+      delta += shift;
+      shifts.push({ offset: tokenEnd + delta, delta });
+    }
+  }
+  if (!parts.length) return { text: source, shifts };
+  parts.push(source.slice(start));
+  return { text: parts.join(''), shifts };
+}
+
+function validateSyntax(text: string, source = text, shifts: OffsetShift[] = []): void {
   let first: { code: ParseErrorCode; offset: number } | undefined;
   // Validation only: never materialize numbers as JavaScript values.
   visit(text, { onError: (code, offset) => { first ??= { code, offset }; } }, {
@@ -46,8 +99,21 @@ export function validate(text: string): void {
   });
   if (first) {
     const code = printParseErrorCode(first.code);
-    throw new JsonError(messages[code] ?? `JSON 语法错误：${code}`, text, first.offset);
+    let offset = first.offset;
+    for (let index = shifts.length - 1; index >= 0; index--) {
+      const shift = shifts[index];
+      if (shift.offset <= offset) {
+        offset -= shift.delta;
+        break;
+      }
+    }
+    throw new JsonError(messages[code] ?? `JSON 语法错误：${code}`, source, offset);
   }
+}
+
+export function validate(text: string): void {
+  validateInput(text);
+  validateSyntax(text);
 }
 
 export function compress(text: string): string {
@@ -91,8 +157,10 @@ export function foldRanges(text: string): FoldRange[] {
 }
 
 export function processJson(text: string, indent = 2): JsonResult {
-  validate(text);
-  const clean = text.trim();
+  const bytes = validateInput(text);
+  const normalized = normalizeSingleQuotes(text);
+  validateSyntax(normalized.text, text, normalized.shifts);
+  const clean = normalized.text.trim();
   const edits = format(clean, undefined, {
     insertSpaces: true, tabSize: indent, eol: '\n', keepLines: false,
   }).sort((a, b) => a.offset - b.offset);
@@ -108,7 +176,7 @@ export function processJson(text: string, indent = 2): JsonResult {
   const first = clean[0];
   const kind = first === '{' ? 'Object' : first === '[' ? 'Array' : first === '"' ? 'String'
     : first === 'n' ? 'Null' : first === 't' || first === 'f' ? 'Boolean' : 'Number';
-  return { formatted, compressed: compress(clean), folds: foldRanges(formatted), bytes: byteSize(text), lines: formatted.split('\n').length, kind };
+  return { formatted, compressed: compress(clean), folds: foldRanges(formatted), bytes, lines: formatted.split('\n').length, kind };
 }
 
 export function unescapeOneLayer(text: string): string {

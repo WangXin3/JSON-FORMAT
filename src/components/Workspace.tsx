@@ -1,8 +1,8 @@
-import { useState, useRef, useEffect, useCallback, useId, useImperativeHandle, forwardRef, type CSSProperties } from 'react';
+import { useState, useRef, useEffect, useCallback, useImperativeHandle, forwardRef, type CSSProperties } from 'react';
 import {
-  Braces, ArrowUpRight, ArrowRight, WandSparkles, Eraser, Undo2, Copy,
+  Braces, ArrowRight, WandSparkles, Eraser, Undo2, Copy,
   ChevronsDownUp, ChevronsUpDown, Check, CheckCircle2, CircleAlert,
-  LoaderCircle, Hash, AlignLeft, Code2, Maximize2, Minimize2,
+  LoaderCircle, Hash, Code2, Maximize2, Minimize2,
 } from 'lucide-react';
 import { JsonEditor, type EditorHandle } from './JsonEditor';
 import { AUTO_PREVIEW_LIMIT, byteSize, MAX_INPUT_BYTES, type JsonProblem, type JsonResult } from '../core/json';
@@ -38,7 +38,6 @@ type Props = {
 
 // Keep each workspace mounted: CodeMirror retains its document, undo, selection and folds.
 export const Workspace = forwardRef<WorkspaceHandle, Props>(function Workspace({ settings, ready, active, blocked, updateSettings, notify, onPreviewFullscreenChange }, ref) {
-  const indentId = useId();
   const [text, setText] = useState('');
   const [analysis, setAnalysis] = useState<Analysis | null>(null);
   const [fullscreen, setFullscreen] = useState(false);
@@ -209,65 +208,99 @@ export const Workspace = forwardRef<WorkspaceHandle, Props>(function Workspace({
   }, [active]);
 
   return <>
-        <div className="workspace" ref={workspaceRef} style={{ '--split': `${split}%` } as CSSProperties}>
-          <section className="editor-panel input-panel" aria-label="原始 JSON 面板" inert={fullscreen}>
-            <div className="panel-heading"><div className="panel-title"><div className="panel-icon"><AlignLeft size={17} /></div><h2>原始 JSON</h2><span className="panel-tag">INPUT</span></div>
-              <button className="text-button sample-button" onClick={() => { changeInput(SAMPLE); void analyze(SAMPLE); }} title="用示例替换当前输入">载入示例<ArrowUpRight size={13} /></button>
-            </div>
-            <div className="panel-toolbar">
-              <button className="button primary" disabled={!ready || busy || !text.trim() || inputBytes > MAX_INPUT_BYTES} onClick={() => void analyze(text, true)}>
-                {busy ? <LoaderCircle size={15} className="spin" /> : <WandSparkles size={15} />}格式化<span className="shortcut">Ctrl ↵</span>
-              </button>
-              <button className="button secondary" disabled={!ready || busy || !text.trim() || inputBytes > MAX_INPUT_BYTES} onClick={() => void analyze(text, true, true)}><Braces size={14} />去除转义</button>
-              <div className="toolbar-spacer" />
-              <button className="icon-button line-number-button" title="显示行号" aria-label="显示行号" aria-pressed={settings.lineNumbers} disabled={!ready} onClick={() => updateSettings({ lineNumbers: !settings.lineNumbers })}><Hash size={15} /></button>
-              <button className="icon-button" title="撤销输入修改 (Ctrl+Z)" aria-label="撤销输入修改" onClick={() => { inputRef.current?.undo(); inputRef.current?.focus(); }}><Undo2 size={15} /></button>
-              <button className="icon-button" disabled={!text} title="清空输入" aria-label="清空输入" onClick={() => { changeInput(''); inputRef.current?.focus(); }}><Eraser size={16} /></button>
-            </div>
-            <div className="editor-body"><JsonEditor ref={inputRef} value={text} onChange={changeInput} showLineNumbers={settings.lineNumbers} label="原始 JSON 编辑器" /></div>
-            <div className="panel-footer"><span><span className="footer-dot" />可编辑</span><span>{text.length.toLocaleString()} 字符<span className="footer-separator">·</span>{formatBytes(inputBytes)}</span></div>
-          </section>
-
-          <div className="splitter" inert={fullscreen} role="separator" aria-label="调整左右面板宽度" aria-orientation="vertical" aria-valuemin={30} aria-valuemax={70} aria-valuenow={Math.round(split)} tabIndex={0}
-            onKeyDown={(event) => {
-              if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') { event.preventDefault(); setSplit((v) => Math.min(70, Math.max(30, v + (event.key === 'ArrowLeft' ? -2 : 2)))); }
-              if (event.key === 'Home') setSplit(50);
-            }}
-            onDoubleClick={() => setSplit(50)}
-            onPointerDown={(event) => { event.currentTarget.setPointerCapture(event.pointerId); }}
-            onPointerMove={(event) => {
-              if (!event.currentTarget.hasPointerCapture(event.pointerId) || !workspaceRef.current) return;
-              const bounds = workspaceRef.current.getBoundingClientRect();
-              setSplit(Math.max(30, Math.min(70, (event.clientX - bounds.left) / bounds.width * 100)));
-            }}
-            onPointerUp={(event) => { if (event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId); }}><span /></div>
-
-          <section ref={outputPanelRef} className={`editor-panel output-panel${fullscreen ? ' is-fullscreen' : ''}`} role={fullscreen ? 'dialog' : undefined} aria-modal={fullscreen || undefined} aria-label={fullscreen ? '全屏 JSON 预览' : '格式化结果面板'}>
-            <div className="panel-heading"><div className="panel-title"><div className="panel-icon output"><Braces size={17} /></div><h2>格式化结果</h2><span className="panel-tag">OUTPUT</span></div>
-              <div className="panel-actions"><div className="indent-control"><label htmlFor={indentId}>缩进</label><select id={indentId} aria-label="缩进空格数" value={settings.indent} disabled={!ready} onChange={(event) => updateSettings({ indent: Number(event.target.value) as 2 | 4 })}><option value={2}>2 空格</option><option value={4}>4 空格</option></select></div>
-                <button ref={fullscreenButtonRef} className="button secondary fullscreen-button" aria-label={fullscreen ? '退出全屏' : '全屏预览'} aria-pressed={fullscreen} title={fullscreen ? '退出全屏 (Esc)' : '全屏预览'} onClick={() => setFullscreen((value) => !value)}>{fullscreen ? <Minimize2 size={14} /> : <Maximize2 size={14} />}<span>{fullscreen ? '退出全屏' : '全屏预览'}</span>{fullscreen && <kbd>Esc</kbd>}</button>
-              </div>
-            </div>
-            <div className="panel-toolbar output-toolbar">
-              <button className="fold-button" disabled={!result} title="展开所有对象与数组" onClick={() => outputRef.current?.expand()}><ChevronsUpDown size={15} /><span>全部展开</span></button>
-              <button className="fold-button" disabled={!result} title="收起所有对象与数组" onClick={() => outputRef.current?.collapse()}><ChevronsDownUp size={15} /><span>全部收起</span></button>
-              <div className="toolbar-spacer" />
-              <button className="button secondary copy-button" disabled={!result} onClick={() => void copy('formatted')}>{copied === 'formatted' ? <Check size={14} /> : <Copy size={14} />}<span>复制格式化</span></button>
-              <button className="button secondary copy-button" disabled={!result} onClick={() => void copy('compressed')}>{copied === 'compressed' ? <Check size={14} /> : <Code2 size={14} />}<span>复制压缩</span></button>
-            </div>
-            <div className="editor-body output-body">
-              <JsonEditor ref={outputRef} value={result?.formatted ?? ''} folds={result?.folds} readOnly showLineNumbers={settings.lineNumbers} label="格式化 JSON 结果" />
-              {!result && <div className={`editor-empty ${problem ? 'has-error' : ''}`}>
-                <div className="empty-symbol">{problem ? <CircleAlert size={28} /> : busy ? <LoaderCircle size={28} className="spin" /> : <Braces size={30} />}</div>
-                <h3>{problem ? 'JSON 需要一点调整' : busy ? '正在整理 JSON…' : manual ? '大文本已就绪' : '从一段 JSON 开始'}</h3>
-                <p>{problem ? problem.message : manual ? '超过 512 KB 的内容请点击「格式化」处理' : busy ? '处理完成后，结果将在这里显示' : '在左侧输入内容，格式化结果会自动出现在这里'}</p>
-                {problem && <button className="error-location" onClick={() => { setFullscreen(false); requestAnimationFrame(() => inputRef.current?.goTo(problem.offset)); }}>第 {problem.line} 行，第 {problem.column} 列<ArrowRight size={14} /></button>}
-                {manual && <button className="button primary" disabled={inputBytes > MAX_INPUT_BYTES} onClick={() => void analyze(text, true)}>格式化 JSON<ArrowRight size={14} /></button>}
-              </div>}
-            </div>
-            <div className="panel-footer"><span className={result ? 'success-text' : problem ? 'error-text' : ''}>{result ? <><CheckCircle2 size={13} />有效 JSON</> : problem ? <><CircleAlert size={13} />校验失败</> : busy ? '正在处理' : '等待格式化'}</span><span>{result ? <>{result.kind}<span className="footer-separator">·</span>{result.lines.toLocaleString()} 行</> : '只读预览'}</span></div>
-          </section>
+    <div className="workspace" ref={workspaceRef} style={{ '--split': `${split}%` } as CSSProperties}>
+      <section className="editor-panel input-panel" aria-label="原始 JSON 面板" inert={fullscreen}>
+        <div className="panel-head">
+          <div className="panel-head-left">
+            <h2>原始 JSON</h2>
+            <button className="ghost-text-button" onClick={() => { changeInput(SAMPLE); void analyze(SAMPLE); }} title="用示例替换当前输入">示例</button>
+          </div>
+          <div className="panel-head-actions">
+            <button className="icon-button line-number-button" title="显示行号" aria-label="显示行号" aria-pressed={settings.lineNumbers} disabled={!ready} onClick={() => updateSettings({ lineNumbers: !settings.lineNumbers })}><Hash size={14} /></button>
+            <button className="icon-button" title="撤销输入修改 (Ctrl+Z)" aria-label="撤销输入修改" onClick={() => { inputRef.current?.undo(); inputRef.current?.focus(); }}><Undo2 size={14} /></button>
+            <button className="icon-button" disabled={!text} title="清空输入" aria-label="清空输入" onClick={() => { changeInput(''); inputRef.current?.focus(); }}><Eraser size={14} /></button>
+            <button className="button soft" disabled={!ready || busy || !text.trim() || inputBytes > MAX_INPUT_BYTES} onClick={() => void analyze(text, true, true)}>去除转义</button>
+            <button className="button primary" disabled={!ready || busy || !text.trim() || inputBytes > MAX_INPUT_BYTES} onClick={() => void analyze(text, true)}>
+              {busy ? <LoaderCircle size={14} className="spin" /> : <WandSparkles size={14} />}格式化<span className="shortcut">Ctrl ↵</span>
+            </button>
+          </div>
         </div>
+        <div className="editor-body"><JsonEditor ref={inputRef} value={text} onChange={changeInput} showLineNumbers={settings.lineNumbers} label="原始 JSON 编辑器" /></div>
+      </section>
 
+      <div className="splitter" inert={fullscreen} role="separator" aria-label="调整左右面板宽度" aria-orientation="vertical" aria-valuemin={30} aria-valuemax={70} aria-valuenow={Math.round(split)} tabIndex={0}
+        onKeyDown={(event) => {
+          if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') { event.preventDefault(); setSplit((v) => Math.min(70, Math.max(30, v + (event.key === 'ArrowLeft' ? -2 : 2)))); }
+          if (event.key === 'Home') setSplit(50);
+        }}
+        onDoubleClick={() => setSplit(50)}
+        onPointerDown={(event) => { event.currentTarget.setPointerCapture(event.pointerId); }}
+        onPointerMove={(event) => {
+          if (!event.currentTarget.hasPointerCapture(event.pointerId) || !workspaceRef.current) return;
+          const bounds = workspaceRef.current.getBoundingClientRect();
+          setSplit(Math.max(30, Math.min(70, (event.clientX - bounds.left) / bounds.width * 100)));
+        }}
+        onPointerUp={(event) => { if (event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId); }}><span /></div>
+
+      <section ref={outputPanelRef} className={`editor-panel output-panel${fullscreen ? ' is-fullscreen' : ''}`} role={fullscreen ? 'dialog' : undefined} aria-modal={fullscreen || undefined} aria-label={fullscreen ? '全屏 JSON 预览' : '格式化结果面板'}>
+        <div className="panel-head">
+          <div className="panel-head-left">
+            <h2>格式化结果</h2>
+            {result && <span className="status-pill is-ok"><CheckCircle2 size={12} />有效 JSON{fullscreen ? ` · ${result.lines.toLocaleString()} 行` : ''}</span>}
+            {problem && <span className="status-pill is-err"><CircleAlert size={12} />校验失败</span>}
+            {!result && !problem && busy && <span className="status-pill">正在处理…</span>}
+            {!result && !problem && !busy && manual && <span className="status-pill">待格式化</span>}
+          </div>
+          <div className="panel-head-actions">
+            <button className="icon-button" disabled={!result} title="展开所有对象与数组" aria-label="全部展开" onClick={() => outputRef.current?.expand()}><ChevronsUpDown size={14} /></button>
+            <button className="icon-button" disabled={!result} title="收起所有对象与数组" aria-label="全部收起" onClick={() => outputRef.current?.collapse()}><ChevronsDownUp size={14} /></button>
+            <div className="segmented-control compact" role="group" aria-label="缩进空格数">
+              <button type="button" className={settings.indent === 2 ? 'is-active' : ''} aria-pressed={settings.indent === 2} disabled={!ready} title="2 空格缩进" onClick={() => updateSettings({ indent: 2 })}>2</button>
+              <button type="button" className={settings.indent === 4 ? 'is-active' : ''} aria-pressed={settings.indent === 4} disabled={!ready} title="4 空格缩进" onClick={() => updateSettings({ indent: 4 })}>4</button>
+            </div>
+            <button className="button soft" disabled={!result} onClick={() => void copy('formatted')}>{copied === 'formatted' ? <Check size={13} /> : <Copy size={13} />}<span>复制</span></button>
+            <button className="ghost-text-button" disabled={!result} title="复制压缩后的单行 JSON" onClick={() => void copy('compressed')}>{copied === 'compressed' ? <Check size={13} /> : <Code2 size={13} />}<span>压缩</span></button>
+            <button ref={fullscreenButtonRef} className={fullscreen ? 'button soft fullscreen-button' : 'icon-button fullscreen-button'} aria-label={fullscreen ? '退出全屏' : '全屏预览'} aria-pressed={fullscreen} title={fullscreen ? '退出全屏 (Esc)' : '全屏预览'} onClick={() => setFullscreen((value) => !value)}>
+              {fullscreen ? <><Minimize2 size={13} /><span>退出全屏</span><kbd>Esc</kbd></> : <Maximize2 size={14} />}
+            </button>
+          </div>
+        </div>
+        <div className="editor-body output-body">
+          <JsonEditor ref={outputRef} value={result?.formatted ?? ''} folds={result?.folds} readOnly showLineNumbers={settings.lineNumbers} label="格式化 JSON 结果" />
+          {!result && <div className={`editor-empty ${problem ? 'has-error' : ''}`}>
+            <div className="empty-symbol">{problem ? <CircleAlert size={26} /> : busy ? <LoaderCircle size={26} className="spin" /> : <Braces size={26} />}</div>
+            <h3>{problem ? 'JSON 需要一点调整' : busy ? '正在整理 JSON…' : manual ? '大文本已就绪' : '从一段 JSON 开始'}</h3>
+            <p>{problem ? problem.message : manual ? '超过 512 KB 的内容请点击「格式化」处理' : busy ? '处理完成后，结果将在这里显示' : '在左侧输入内容，格式化结果会自动出现在这里'}</p>
+            {problem && <button className="error-location" onClick={() => { setFullscreen(false); requestAnimationFrame(() => inputRef.current?.goTo(problem.offset)); }}>第 {problem.line} 行，第 {problem.column} 列<ArrowRight size={14} /></button>}
+            {manual && <button className="button primary" disabled={inputBytes > MAX_INPUT_BYTES} onClick={() => void analyze(text, true)}>格式化 JSON<ArrowRight size={14} /></button>}
+          </div>}
+        </div>
+      </section>
+    </div>
+
+    <footer className="workspace-statusbar" inert={fullscreen}>
+      <div className="statusbar-group">
+        <span>{text.length.toLocaleString()} 字符</span>
+        <span className="footer-separator">·</span>
+        <span>{formatBytes(inputBytes)}</span>
+      </div>
+      <div className="statusbar-group">
+        {result ? (
+          <>
+            <span>{result.kind}</span>
+            <span className="footer-separator">·</span>
+            <span>{result.lines.toLocaleString()} 行</span>
+          </>
+        ) : problem ? (
+          <button className="statusbar-error-link" onClick={() => inputRef.current?.goTo(problem.offset)}>
+            第 {problem.line} 行，第 {problem.column} 列
+          </button>
+        ) : (
+          <span>{busy ? '正在处理' : '只读预览'}</span>
+        )}
+        <span className="footer-separator">·</span>
+        <span>UTF-8</span>
+      </div>
+    </footer>
   </>;
 });

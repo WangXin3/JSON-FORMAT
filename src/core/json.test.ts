@@ -100,6 +100,43 @@ describe('lossless JSON processing', () => {
   });
 });
 
+describe('single-quoted JSON input', () => {
+  it('formats mixed quotes without changing number spelling, duplicate keys or array lengths', () => {
+    const source = ` { '项目': ['文本', {"id": 900719925474099312345, 'id': 1.2300}, "don't"] } `;
+    const result = processJson(source, 4);
+    expect(result.formatted).toContain('\n    "项目": [');
+    expect(result.compressed).toBe(`{"项目":["文本",{"id":900719925474099312345,"id":1.2300},"don't"]}`);
+    expect(result.folds.find((range) => range.arrayLength !== undefined)?.arrayLength).toBe(3);
+    expect(result.bytes).toBe(byteSize(source));
+  });
+
+  it('preserves string values with apostrophes, quotes and backslashes', () => {
+    const source = String.raw`{'it\'s': 'He said "hello"', 'escaped': 'a\"b\'c', 'path': 'C:\\temp\\', 'unicode': '\u4e2d\n', 'url': 'http://example.com/*[a]*/'}`;
+    const result = processJson(source);
+    expect(JSON.parse(result.formatted)).toEqual({
+      "it's": 'He said "hello"', escaped: `a"b'c`, path: 'C:\\temp\\', unicode: '中\n', url: 'http://example.com/*[a]*/',
+    });
+    expect(result.compressed).toContain(String.raw`"unicode":"\u4e2d\n"`);
+  });
+
+  it('supports a single-quoted string at the root', () => {
+    expect(processJson("'hello'")).toMatchObject({ formatted: '"hello"', compressed: '"hello"', kind: 'String' });
+  });
+
+  it.each(["{'a':1,}", "['a',]", "{a:'b'}", "{'a': /* 'comment' */ 1}", "'unfinished", "'a\nb'", String.raw`'\x41'`, String.raw`"it\'s"`])(
+    'rejects malformed input or unsupported syntax: %s', (source) => {
+      expect(() => processJson(source)).toThrow(JsonError);
+    },
+  );
+
+  it.each([`'a"b'`, String.raw`'it\'s'`])('reports error positions in the original input after %s', (value) => {
+    const source = `{\r\n  'a': ${value}, 'b': }`;
+    expect(() => processJson(source)).toThrow(expect.objectContaining({
+      problem: expect.objectContaining({ offset: source.indexOf('}'), line: 2, column: source.split('\r\n')[1].length }),
+    }));
+  });
+});
+
 describe('decode exactly one escape layer', () => {
   const original = String.raw`{"name":"张三","path":"C:\\Users\\test","quote":"say \"hello\""}`;
   it('decodes a quoted JSON string losslessly', () => {
