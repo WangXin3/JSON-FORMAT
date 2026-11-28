@@ -1,0 +1,2 @@
+# SQLx validates applied migrations by their byte-level checksum.
+src-tauri/migrations/*.sql text eol=lf
