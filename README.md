@@ -5,6 +5,7 @@
 ## 使用
 
 - 顶部“新建页签”可同时打开多个 JSON 工作区，点击页签切换；各页签独立保留原始内容、格式化结果、光标、撤销记录、折叠状态和分栏宽度。关闭有内容的页签时需确认，关闭最后一个页签后自动新建空白页签。
+- 右键点击页签可关闭该页签、左侧页签、右侧页签或其他页签。页签获得焦点时也可按 `Shift+F10` 打开菜单。批量关闭涉及有编辑内容的页签时，只需确认一次。
 - 桌面快捷键：`Ctrl+T` 新建，`Ctrl+Tab` / `Ctrl+Shift+Tab` 切换，`Ctrl+W` 关闭。页签获得焦点时也支持方向键、`Home` / `End` 切换。页签仅保留在本次运行中；需要重启后找回的内容，请主动格式化保存到历史。
 
 - 左侧输入原始 JSON，右侧自动显示格式化结果。按 `Ctrl+Enter` 或点击“格式化”主动处理并保存历史。
@@ -41,7 +42,7 @@ Windows 构建脚本会发现现有的 Visual Studio 和 SDK，并为当前构�
 
 ```text
 src-tauri/target/release/json-format-desktop.exe
-src-tauri/target/release/bundle/nsis/JSON FORMAT_0.1.5_x64-setup.exe
+src-tauri/target/release/bundle/nsis/JSON FORMAT_0.1.6_x64-setup.exe
 ```
 
 构建脚本也会将应用和安装包复制到项目根目录的 `release/` 文件夹，并提供带版本号的应用文件。若旧版应用仍在运行，可以直接打开带版本号的新文件，不必打断旧窗口中的编辑。

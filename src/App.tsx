@@ -5,14 +5,24 @@ import {
 } from 'lucide-react';
 import { version as appVersion } from '../package.json';
 import { Dialog } from './components/Dialog';
+import { TabContextMenu } from './components/TabContextMenu';
 import { Workspace, formatBytes, type WorkspaceHandle } from './components/Workspace';
-import { INITIAL_TABS, tabsReducer, type WorkspaceTab } from './core/tabs';
+import { getTabsToClose, INITIAL_TABS, tabsReducer, type TabCloseScope, type WorkspaceTab } from './core/tabs';
 import {
   clearHistory, DEFAULT_SETTINGS, deleteHistory, getHistory,
   listHistory, loadSettings, saveSettings, type HistoryItem, type Settings,
 } from './core/storage';
 
 type Toast = { text: string; error: boolean; serial: number };
+type TabMenu = { tab: WorkspaceTab; x: number; y: number };
+type CloseRequest = { targets: WorkspaceTab[]; withContent: number };
+
+const tabCloseOptions: { scope: TabCloseScope; label: string }[] = [
+  { scope: 'current', label: '关闭当前页签' },
+  { scope: 'left', label: '关闭左侧页签' },
+  { scope: 'right', label: '关闭右侧页签' },
+  { scope: 'others', label: '关闭其他页签' },
+];
 
 export default function App() {
   const [settings, setSettings] = useState<Settings>(DEFAULT_SETTINGS);
@@ -25,7 +35,9 @@ export default function App() {
   const [historyLoading, setHistoryLoading] = useState(false);
   const [confirmClear, setConfirmClear] = useState(false);
   const [tabs, dispatch] = useReducer(tabsReducer, INITIAL_TABS);
-  const [closingTab, setClosingTab] = useState<WorkspaceTab | null>(null);
+  const [tabMenu, setTabMenu] = useState<TabMenu | null>(null);
+  const [closeRequest, setCloseRequest] = useState<CloseRequest | null>(null);
+  const focusAfterClose = useRef(false);
   const workspaces = useRef(new Map<number, WorkspaceHandle>());
   const settingsRef = useRef(settings);
   settingsRef.current = settings;
@@ -64,14 +76,28 @@ export default function App() {
     finally { setHistoryLoading(false); }
   }, [notify]);
 
-  const requestClose = useCallback((tab: WorkspaceTab) => {
-    if (workspaces.current.get(tab.id)?.hasContent()) setClosingTab(tab);
-    else dispatch({ type: 'close', id: tab.id });
+  const closeTabs = useCallback((targets: WorkspaceTab[]) => {
+    focusAfterClose.current = true;
+    dispatch({ type: 'close', ids: targets.map((tab) => tab.id) });
+    setCloseRequest(null);
   }, []);
+
+  const requestClose = useCallback((targets: WorkspaceTab[]) => {
+    if (!targets.length) return;
+    const withContent = targets.filter((tab) => workspaces.current.get(tab.id)?.hasContent()).length;
+    if (withContent) setCloseRequest({ targets, withContent });
+    else closeTabs(targets);
+  }, [closeTabs]);
+
+  const dismissTabMenu = useCallback((restoreFocus = false) => {
+    if (!tabMenu) return;
+    if (restoreFocus) document.getElementById('workspace-tab-' + tabMenu.tab.id)?.focus({ preventScroll: true });
+    setTabMenu(null);
+  }, [tabMenu]);
 
   useEffect(() => {
     const keydown = (event: KeyboardEvent) => {
-      if (!(event.ctrlKey || event.metaKey) || panel || closingTab || previewFullscreen) return;
+      if (!(event.ctrlKey || event.metaKey) || panel || tabMenu || closeRequest || previewFullscreen) return;
       if (event.key.toLowerCase() === 't') {
         event.preventDefault(); dispatch({ type: 'add' });
       } else if (event.key === 'Tab') {
@@ -80,16 +106,22 @@ export default function App() {
         const next = (index + (event.shiftKey ? -1 : 1) + tabs.tabs.length) % tabs.tabs.length;
         dispatch({ type: 'select', id: tabs.tabs[next].id });
       } else if (event.key.toLowerCase() === 'w') {
-        event.preventDefault(); requestClose(tabs.tabs.find((tab) => tab.id === tabs.activeId)!);
+        event.preventDefault(); requestClose(getTabsToClose(tabs.tabs, tabs.activeId, 'current'));
       }
     };
     window.addEventListener('keydown', keydown);
     return () => window.removeEventListener('keydown', keydown);
-  }, [tabs, panel, closingTab, previewFullscreen, requestClose]);
+  }, [tabs, panel, tabMenu, closeRequest, previewFullscreen, requestClose]);
 
   useEffect(() => {
     document.getElementById('workspace-tab-' + tabs.activeId)?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
   }, [tabs.activeId]);
+
+  useEffect(() => {
+    if (!focusAfterClose.current) return;
+    focusAfterClose.current = false;
+    document.getElementById('workspace-tab-' + tabs.activeId)?.focus();
+  }, [tabs]);
 
   function updateSettings(patch: Partial<Settings>) {
     const next = { ...settingsRef.current, ...patch };
@@ -124,11 +156,22 @@ export default function App() {
       </button>
 
       <div className="workspace-tabs-bar">
-        <div className="workspace-tabs" role="tablist" aria-label="JSON 页签">
-          {tabs.tabs.map((tab) => <div className={'workspace-tab ' + (tab.id === tabs.activeId ? 'is-active' : '')} key={tab.id}>
+        <div className="workspace-tabs" role="tablist" aria-label="JSON 页签" onScroll={() => dismissTabMenu()}>
+          {tabs.tabs.map((tab) => <div className={'workspace-tab ' + (tab.id === tabs.activeId ? 'is-active' : '')} key={tab.id}
+            onContextMenu={(event) => {
+              event.preventDefault();
+              const { bottom } = event.currentTarget.getBoundingClientRect();
+              setTabMenu({ tab, x: event.clientX, y: Math.max(event.clientY, bottom) });
+            }}>
             <button role="tab" id={'workspace-tab-' + tab.id} aria-selected={tab.id === tabs.activeId} aria-controls={'workspace-panel-' + tab.id}
-              tabIndex={tab.id === tabs.activeId ? 0 : -1} onClick={() => dispatch({ type: 'select', id: tab.id })}
+              aria-haspopup="menu" tabIndex={tab.id === tabs.activeId ? 0 : -1} onClick={() => dispatch({ type: 'select', id: tab.id })}
               onKeyDown={(event) => {
+                if (event.key === 'ContextMenu' || (event.shiftKey && event.key === 'F10')) {
+                  event.preventDefault();
+                  const { left, bottom } = event.currentTarget.getBoundingClientRect();
+                  setTabMenu({ tab, x: left, y: bottom });
+                  return;
+                }
                 if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
                 event.preventDefault();
                 const index = tabs.tabs.findIndex((item) => item.id === tab.id);
@@ -136,7 +179,7 @@ export default function App() {
                 dispatch({ type: 'select', id: tabs.tabs[next].id });
                 document.getElementById('workspace-tab-' + tabs.tabs[next].id)?.focus();
               }}><FileJson2 size={14} /><span>{tab.title}</span></button>
-            <button className="tab-close" aria-label={'关闭 ' + tab.title} title={'关闭 ' + tab.title} onClick={() => requestClose(tab)}><X size={12} /></button>
+            <button className="tab-close" aria-label={'关闭 ' + tab.title} title={'关闭 ' + tab.title} onClick={() => requestClose([tab])}><X size={12} /></button>
           </div>)}
         </div>
         <button className="new-tab-button" aria-label="新建页签" title="新建页签 (Ctrl+T)" onClick={() => dispatch({ type: 'add' })}><Plus size={15} /></button>
@@ -159,21 +202,30 @@ export default function App() {
           <Settings2 size={15} />
         </button>
       </div>
+
+      {tabMenu && <TabContextMenu x={tabMenu.x} y={tabMenu.y} label={`${tabMenu.tab.title} 页签菜单`} onDismiss={dismissTabMenu}
+        options={tabCloseOptions.map(({ scope, label }) => {
+          const targets = getTabsToClose(tabs.tabs, tabMenu.tab.id, scope);
+          return { label, disabled: !targets.length, onSelect: () => { dismissTabMenu(true); requestClose(targets); } };
+        })} />}
     </header>
 
     <main className="main-content">
       {tabs.tabs.map((tab) => <div className="workspace-page" key={tab.id} id={'workspace-panel-' + tab.id} role="tabpanel" aria-labelledby={'workspace-tab-' + tab.id} hidden={tab.id !== tabs.activeId}>
         <Workspace ref={(handle) => { if (handle) workspaces.current.set(tab.id, handle); else workspaces.current.delete(tab.id); }}
-          settings={settings} ready={ready} active={tab.id === tabs.activeId} blocked={Boolean(panel || closingTab || previewFullscreen)}
+          settings={settings} ready={ready} active={tab.id === tabs.activeId} blocked={Boolean(panel || tabMenu || closeRequest || previewFullscreen)}
           updateSettings={updateSettings} notify={notify} onPreviewFullscreenChange={setPreviewFullscreen} />
       </div>)}
     </main>
 
     {toast && <div role="status" className={`toast ${toast.error ? 'toast-error' : ''}`}>{toast.error ? <CircleAlert size={16} /> : <CheckCircle2 size={16} />}<span>{toast.text}</span><button onClick={() => setToast(null)} aria-label="关闭提示"><X size={14} /></button></div>}
 
-    {closingTab && <Dialog title="关闭页签" onClose={() => setClosingTab(null)}>
-      <p className="dialog-description">确定关闭「{closingTab.title}」？此页签中的编辑内容将被移除，其他页签不受影响。需要保留时，可先格式化保存到历史记录。</p>
-      <div className="dialog-actions tab-close-actions"><button className="button secondary" onClick={() => setClosingTab(null)}>取消</button><button className="button danger-button" onClick={() => { dispatch({ type: 'close', id: closingTab.id }); setClosingTab(null); }}>关闭页签</button></div>
+    {closeRequest && <Dialog title="关闭页签" onClose={() => setCloseRequest(null)}>
+      <p className="dialog-description">{closeRequest.targets.length === 1
+        ? `确定关闭「${closeRequest.targets[0].title}」？`
+        : `确定关闭 ${closeRequest.targets.length} 个页签？其中 ${closeRequest.withContent} 个页签有编辑内容。`
+      }关闭后，编辑内容将被移除。需要保留时，可先格式化保存到历史记录。</p>
+      <div className="dialog-actions tab-close-actions"><button className="button secondary" onClick={() => setCloseRequest(null)}>取消</button><button className="button danger-button" onClick={() => closeTabs(closeRequest.targets)}>关闭页签</button></div>
     </Dialog>}
 
     {panel === 'history' && <Dialog title="历史记录" onClose={() => setPanel(null)} drawer>
